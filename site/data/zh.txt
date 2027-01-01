@@ -118,8 +118,8 @@ Low level when you want it, comfortable when you need it. With its own backend, 
 = 想要时足够底层，需要时足够舒适。自带后端，中间没有 libc，也没有 LLVM。
 Get started
 = 开始使用
-Version 26.8 patch 3 (alpha)
-= 版本 26.8 patch 3 (alpha)
+Version 27.0 (stable-beta)
+= 版本 27.0 (stable-beta)
 a static hello world
 = 静态链接的 hello world
 in an ordinary integer
@@ -128,8 +128,8 @@ libraries to link
 = 需要链接的库
 of RAM in its smallest target
 = 最小目标平台的内存
-Carla 26.8 patch 3 (alpha). This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.
-= Carla 26.8 patch 3 (alpha)。这个页面也是用 Carla 做的：carla-ui 加上 Morgana 的 WebAssembly，没有手写一行 HTML。
+Carla 27.0 (stable-beta), The first stable release. This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.
+= Carla 27.0 (stable-beta), The first stable release。这个页面也是用 Carla 做的：carla-ui 加上 Morgana 的 WebAssembly，没有手写一行 HTML。
 
 # ---------------------------------------------------------------- the apps
 Don't read about it. Touch it.
@@ -168,8 +168,8 @@ What you read is what runs
 = 所读即所运行
 A multi-paradigm systems language. The layout of your data, the calls to the kernel and what happens at compile time are all in the source.
 = 一门多范式的系统语言。数据的布局、对内核的调用以及编译时发生的事，全都写在源码里。
-Carla is in alpha. The docs have a page with what is missing, and it is worth reading before a serious project.
-= Carla 处于 alpha 阶段。文档里有一页列出了尚缺的功能，在用于正式项目之前值得一读。
+Carla left the alpha in 27.0, and is in stable-beta. The docs have a page with what is still missing.
+= Carla 在 27.0 结束了 alpha 阶段，现在处于 stable-beta。文档里有一页列出了仍然缺少的功能。
 Read the docs
 = 阅读文档
 Nothing implicit

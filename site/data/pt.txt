@@ -118,8 +118,8 @@ Low level when you want it, comfortable when you need it. With its own backend, 
 = Baixo nível quando você quer, conforto quando você precisa. Com um backend próprio, sem libc e sem LLVM no caminho.
 Get started
 = Comece aqui
-Version 26.8 patch 3 (alpha)
-= Versão 26.8 patch 3 (alpha)
+Version 27.0 (stable-beta)
+= Versão 27.0 (stable-beta)
 a static hello world
 = um hello world estático
 in an ordinary integer
@@ -128,8 +128,8 @@ libraries to link
 = bibliotecas para linkar
 of RAM in its smallest target
 = de RAM no menor alvo
-Carla 26.8 patch 3 (alpha). This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.
-= Carla 26.8 patch 3 (alpha). Esta página também é feita em Carla: carla-ui e o WebAssembly da Morgana, sem escrever HTML.
+Carla 27.0 (stable-beta), The first stable release. This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.
+= Carla 27.0 (stable-beta), The first stable release. Esta página também é feita em Carla: carla-ui e o WebAssembly da Morgana, sem escrever HTML.
 
 # ---------------------------------------------------------------- the apps
 Don't read about it. Touch it.
@@ -168,8 +168,8 @@ What you read is what runs
 = O que você lê é o que roda
 A multi-paradigm systems language. The layout of your data, the calls to the kernel and what happens at compile time are all in the source.
 = Uma linguagem de sistemas multiparadigma. O layout dos seus dados, as chamadas ao kernel e o que acontece na compilação estão todos no código.
-Carla is in alpha. The docs have a page with what is missing, and it is worth reading before a serious project.
-= A Carla está em alpha. A documentação tem uma página com o que falta, e vale a pena ler antes de um projeto sério.
+Carla left the alpha in 27.0, and is in stable-beta. The docs have a page with what is still missing.
+= A Carla saiu do alpha na 27.0, e está em stable-beta. A documentação tem uma página com o que ainda falta.
 Read the docs
 = Ler a documentação
 Nothing implicit

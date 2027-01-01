@@ -22,7 +22,7 @@ Project project_of = fn(int i) {
             "The language",
             "What you read is what runs",
             "A multi-paradigm systems language. The layout of your data, the calls to the kernel and what happens at compile time are all in the source.",
-            "Carla is in alpha. The docs have a page with what is missing, and it is worth reading before a serious project.",
+            "Carla left the alpha in 27.0, and is in stable-beta. The docs have a page with what is still missing.",
             "github.com/devlucasfs/carla", "carla",
             CARLA_EXAMPLES, 6,
         }

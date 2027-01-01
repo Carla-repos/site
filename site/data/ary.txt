@@ -118,8 +118,8 @@ Low level when you want it, comfortable when you need it. With its own backend, 
 = قريبة للماشين ملي كتبغي، ومريحة ملي كتحتاج. عندها الباكاند ديالها، بلا libc وبلا LLVM فالطريق.
 Get started
 = بدا من هنا
-Version 26.8 patch 3 (alpha)
-= النسخة ⁦26.8 patch 3 (alpha)⁩
+Version 27.0 (stable-beta)
+= النسخة ⁦27.0 (stable-beta)⁩
 a static hello world
 = hello world سطاتيك
 in an ordinary integer
@@ -128,8 +128,8 @@ libraries to link
 = مكتبات خاصك تلينكيهم
 of RAM in its smallest target
 = ديال الرام فأصغر جهاز
-Carla 26.8 patch 3 (alpha). This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.
-= ⁦Carla 26.8 patch 3 (alpha)⁩. حتى هاد الصفحة مصاوبة ب Carla: ب carla-ui و WebAssembly ديال Morgana، بلا ما نكتبو حتى سطر ديال HTML.
+Carla 27.0 (stable-beta), The first stable release. This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.
+= ⁦Carla 27.0 (stable-beta)⁩, The first stable release. حتى هاد الصفحة مصاوبة ب Carla: ب carla-ui و WebAssembly ديال Morgana، بلا ما نكتبو حتى سطر ديال HTML.
 
 # ---------------------------------------------------------------- the apps
 Don't read about it. Touch it.
@@ -168,8 +168,8 @@ What you read is what runs
 = اللي كتقرا هو اللي كيخدم
 A multi-paradigm systems language. The layout of your data, the calls to the kernel and what happens at compile time are all in the source.
 = لغة ديال السيستيم فيها بزاف ديال الأساليب. الترتيب ديال البيانات، النداءات للكيرنيل، وشنو كيوقع فالكومبيلاسيون، كلشي مكتوب فالسورس.
-Carla is in alpha. The docs have a page with what is missing, and it is worth reading before a serious project.
-= Carla باقا ف alpha. الدوك فيها صفحة على شنو ناقص، ومزيان تقراها قبل شي مشروع كبير.
+Carla left the alpha in 27.0, and is in stable-beta. The docs have a page with what is still missing.
+= Carla خرجات من alpha ف 27.0، ودابا هي ف stable-beta. الدوك فيها صفحة على شنو مازال ناقص.
 Read the docs
 = قرا الدوك
 Nothing implicit

@@ -28,7 +28,7 @@ A biblioteca padrão é Carla comum: você pode abrir `~/.carla/libs` e ler tudo
 | [parallel, parallel_math](stdlib/parallel) | Ordenar, buscar e multiplicar matrizes em todos os núcleos |
 | [files](stdlib/files) | Arquivos e pastas, com buffer |
 | [clock](stdlib/time-and-random) | Tempo e espera |
-| [sys](stdlib/sys) | `read`, `write` |
+| [sys, args](stdlib/sys) | `read`, `write`, `program_args` |
 | [net/request, net/dns](stdlib/net) | Cliente TCP e consulta de DNS |
 | [hal](stdlib/hal), [embedded](stdlib/embedded) | Pinos e barramentos das placas, e drivers para qualquer uma |
 
@@ -764,6 +764,24 @@ to the terminal
 ```
 
 `read(fd, buffer, size)` dá o número de bytes, 0 no fim e um número negativo para um erro. Em um microcontrolador, `write` vai para a porta serial.
+
+## As palavras do comando
+
+O que foi escrito depois do nome do programa, como em `carla run -- notes.txt -v`. A palavra 0 é o programa, e uma que não existe é um texto vazio. Na web e em um microcontrolador não há nenhuma.
+
+```carla
+..@import("args");
+
+-- in main
+let words := program_args();
+io.printf("% %\n", words.len(), words.has("-v"));
+for int i = 1; i < words.len(); i++ { io.println(words.at(i)); }
+words.deinit();
+```
+
+```output
+1 0
+```
 
 # net {#net}
 

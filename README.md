@@ -10,7 +10,7 @@
 | `public/` | The site, as `build.sh` makes it. It isn't changed by hand |
 
 ```shell
-./build.sh                          # makes public/. It needs Carla 26.8+patch-3, git and Python
+./build.sh                          # makes public/. It needs Carla 27.0, git and Python
 ./site/serve.py 8090 public         # shows it in http://localhost:8090
 ./site/docs/check_docs.py           # runs each example of the docs
 ```

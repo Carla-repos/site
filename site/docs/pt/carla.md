@@ -10,7 +10,7 @@ A Carla te dá o controle do C sem as partes escondidas dele: o layout dos seus 
 - **Reflexão na compilação.** Nomes, tamanhos e notas de um tipo viram valores comuns no seu programa.
 - **O mesmo código para um PC e para um chip.** `constexpr` escolhe o bloco de que cada alvo precisa.
 
-A Carla está em alpha: espere mudanças que quebram código, e leia as [limitações conhecidas](carla/known-limitations) antes de um projeto sério.
+A Carla está em stable-beta desde a 27.0, "The first stable release": está pronta para ser usada, e o que ainda falta está nas [limitações conhecidas](carla/known-limitations).
 
 ## Do código ao programa
 
@@ -157,7 +157,7 @@ Uma constante não tem endereço: cada uso dela é o próprio valor, então ela 
 
 Uma constante também pode dizer o tipo, `const limit: uint8 = 200;`, e viver dentro de uma função. Só constantes são globais: um programa não tem variáveis fora das funções.
 
-`let` e `var` declaram a mesma variável. A diferença entre eles só aparece em um [binding](carla/if), e os dois podem receber outro valor. Um parâmetro não pode: copie-o para uma variável para mudá-lo.
+`let` e `var` declaram a mesma variável. A diferença entre eles só aparece em um [binding](carla/if), e os dois podem receber outro valor, assim como um parâmetro.
 
 ## Sem conversões implícitas
 
@@ -691,7 +691,7 @@ Id 42, 16 bytes
 4
 ```
 
-Ir de um tipo para o outro nome dele precisa de `as`, que não custa nada quando os dois têm o mesmo layout. `sizeof(T)` é a forma curta de `@sizeof`.
+Os nomes que a linguagem dá a um mesmo tipo, como `half` e `float16`, `short` e `int16` ou `long` e `int64`, se misturam à vontade. Um nome que você criou com `using` é um tipo próprio, e precisa de `as`, que não custa nada quando os dois têm o mesmo layout. `sizeof(T)` é a forma curta de `@sizeof`.
 
 ## Tipos dentro de tipos
 
@@ -729,7 +729,7 @@ Price price = id;
 You defined price as a Price but was found Id
 ```
 
-Os argumentos de uma chamada ainda não são conferidos com o mesmo cuidado: um `Id` entra em uma função que recebe um `Price`. É uma das [limitações conhecidas](carla/known-limitations).
+Os argumentos de uma chamada são conferidos com o mesmo cuidado: um `Id` não entra em uma função que recebe um `Price`.
 
 ## O número mantém os operadores
 
@@ -898,13 +898,12 @@ negative
 
 ## Os parâmetros
 
-Um parâmetro é um nome para o valor que veio, e não pode ser atribuído. Para mudá-lo, copie-o para uma variável:
+Um parâmetro é uma variável que começa com o valor que veio. O que se faz com ele não é visto por quem chamou:
 
 ```carla
 int count_digits = fn(int n) {
-    let left := n;
     let digits := 1;
-    while left >= 10 { left /= 10; digits++; }
+    while n >= 10 { n /= 10; digits++; }
     digits
 }
 
@@ -1756,19 +1755,17 @@ use 2
 close 2
 ```
 
-Um `return` de dentro do loop também o roda. **`break` e `continue` não, por enquanto**: na volta que eles terminam, os `defer`s do corpo são pulados. Onde isso importa, coloque o corpo em uma função, e saia da volta com `return`:
+Um `return`, um `break` e um `continue` de dentro do loop também o rodam:
 
 ```carla
 void close = fn(int i) { io.printf("close %\n", i); }
 
-void turn = fn(int i) {
+-- in main
+for let i : 0..3 {
     defer close(i);
-    if i == 1 : return;
+    if i == 1 { continue; }
     io.printf("use %\n", i);
 }
-
--- in main
-for let i : 0..3 { turn(i); }
 ```
 
 ```output
@@ -1781,7 +1778,22 @@ close 2
 
 ## O que pode ir depois dele
 
-Uma chamada, ou `_ = call();` quando ela dá um valor de que você não precisa. Para mais de uma coisa, escreva uma função ou mais de um `defer`. Um programa que termina por um [panic](carla/panic) não os roda, a menos que haja um `nopanic!` no caminho.
+Uma chamada, `_ = call();` quando ela dá um valor de que você não precisa, ou um bloco para mais de uma coisa. Um bloco não pode ter um `return`. Um programa que termina por um [panic](carla/panic) não os roda, a menos que haja um `nopanic!` no caminho.
+
+```carla
+-- in main
+let used := 0;
+defer {
+    io.printf("used %\n", used);
+    io.println("bye");
+}
+used = 5;
+```
+
+```output
+used 5
+bye
+```
 
 # Panic {#panic}
 
@@ -1840,7 +1852,21 @@ still here
 
 Isso é feito na compilação, com uma segunda versão das funções que podem entrar em panic. Não há tabela para desenrolar, funciona nos microcontroladores, e um programa sem `nopanic!` não paga nada.
 
-O zero não diz se houve um panic ou se a resposta era mesmo 0. Quando isso importa, devolva `|T, bool|`, com `true` no caminho que deu certo.
+O zero não diz se houve um panic ou se a resposta era mesmo 0. `nopanic!(...)` em volta de uma chamada diz: dá o valor e um `bool`, que é `true` quando ela chegou ao fim. Funciona com qualquer função, e dá só o `bool` para uma que não devolve nada:
+
+```carla
+int half_of = fn(int x) { if x < 0 { panic!("negative"); } x / 2 }
+
+-- in main
+let value, ok := nopanic!(half_of(8));
+io.printf("% %\n", value, ok);
+if var half, fine := nopanic!(half_of(-8)); !fine { io.println("there was a panic"); }
+```
+
+```output
+4 1
+there was a panic
+```
 
 ## Antes do fim
 
@@ -2141,7 +2167,27 @@ io.printf("% %\n", a[0], b[0]);
 1 9
 ```
 
-Uma função recebe um ponteiro, `.[int; 2]*` ou `int*`, e não o próprio array.
+Uma função pode receber o array, `.[int; 2]`, e devolver um: é uma cópia. Com um ponteiro, `.[int; 2]*` ou `int*`, nada é copiado.
+
+## De ponteiros
+
+Os itens podem ser ponteiros. `.[int*; 2]` tem dois deles, e `.[int; 2]*` é um só, para um array:
+
+```carla
+.[int*; 2] swapped = fn(.[int*; 2] pair) { .[int*; 2] { pair[1], pair[0] } }
+
+-- in main
+let a := 1;
+let b := 2;
+let both := .[int*; 2] { &a, &b };
+both[1].* = 20;
+let other := swapped(both);
+io.printf("% % %\n", b, other[0].*, other[1].*);
+```
+
+```output
+20 20 1
+```
 
 ## De tuplas e de textos
 
@@ -2786,7 +2832,7 @@ can't call `pick`
 ```
 
 ## Footer
-Um método não pode ter parâmetros de tipo próprios: escreva-o como função. Para um tipo inteiro que muda com `T`, use uma [macro](carla/macros), como fazem `VEC` e `MAP` de [containers](stdlib/containers).
+Um método também pode ter parâmetros de tipo próprios, como `int count = fn<T: Shape>(self, T x) { ... }` em um `extend`. Para um tipo inteiro que muda com `T`, use uma [macro](carla/macros), como fazem `VEC` e `MAP` de [containers](stdlib/containers).
 
 ## References
 - Diga o que `T` precisa fazer|carla/concepts
@@ -3057,7 +3103,7 @@ io.printf("% %\n", answer, f == ::square);
 Ninguém confere esses argumentos, nem quantos são nem os tipos. Olhe para eles primeiro quando um programa com callbacks fizer algo estranho.
 
 ## Footer
-Um `fn_ref` é só um endereço: os argumentos não são conferidos e a chamada não devolve um valor, então escreva o resultado por um ponteiro. Não há closures nem funções sem nome, e um nome sobrecarregado não tem um endereço único. Uma função com um [concept](carla/generics) dá o endereço dela como `::name<T>`, dentro de outra que tem o `T`.
+Um `fn_ref` é só um endereço: os argumentos não são conferidos, e quem chama diz o que volta, como em `fn f(7) as int`. O que é maior que um registrador, uma tupla, é escrito por um ponteiro. Não há closures nem funções sem nome, e um nome sobrecarregado não tem um endereço único. Uma função com um [concept](carla/generics) dá o endereço dela como `::name<T>`, dentro de outra que tem o `T`.
 
 # Declarações {#unfold}
 
@@ -4237,9 +4283,9 @@ not Windows
 the same
 ```
 
-Duas coisas para saber, porque não dão erro:
+Duas coisas para saber:
 
-- **Sem parênteses.** A Runa ainda não os entende em uma condição: `arch == x86_64 and (os == Linux or os == Darwin)` é sempre falso. Abra: `arch == x86_64 and os == Linux or arch == x86_64 and os == Darwin`.
+- **Parênteses agrupam**, como em Lua: `arch == x86_64 and (os == Linux or os == Darwin)`.
 - **Um nome que não existe é `nil`.** `os == Linus` é falso em todos os alvos, e o bloco desaparece em silêncio.
 
 O bloco que não é escolhido precisa ter as chaves em ordem, e nada mais: o compilador não lê o que há nele, então um erro ali só aparece no outro alvo. Compile para todos de vez em quando.
@@ -4346,7 +4392,7 @@ As partes são o tipo, o nome ou o endereço, o tamanho em bits e depois, sempre
 | `reg[mem, 0x2000, 32, ro]` | Só leitura; também `wo`, só escrita, e `rw` |
 | `reg[io, 0x25, 8, 0..3]`, `0..=2` | Só estes bits |
 
-Um lugar inteiro é um valor como qualquer outro. Bits são escritos com `=` e um literal binário, e lidos com `.*` e um `as`:
+Um lugar inteiro é um valor como qualquer outro. Bits são escritos com `=`, `+=` e os outros, e lidos com `.*` e um `as`. Os outros bits ficam como estão, e de um valor que só se conhece ao rodar, o que não cabe fica de fora:
 
 ```carla
 -- in main
@@ -5317,7 +5363,7 @@ Para a web, `<repository>-web.js` em `lib-binaries` é instalado como `<reposito
 
 # Plugins {#plugins}
 
-Um plugin adiciona comandos ao `carla`. É uma biblioteca escrita em Carla, que o `carla` só abre quando um dos comandos dela é chamado. Precisa da Carla 26.8+patch-5 ou mais nova.
+Um plugin adiciona comandos ao `carla`. É uma biblioteca escrita em Carla, que o `carla` só abre quando um dos comandos dela é chamado. Precisa da Carla 27.0 ou mais nova.
 
 ```shell
 carla plugins                           # the ones that are installed
@@ -5512,27 +5558,13 @@ Além dos erros: `rename` muda um nome em todos os arquivos, ou em nenhum se um 
 
 # Limitações conhecidas {#known-limitations}
 
-É melhor ler isto aqui do que descobrir à meia-noite. São lacunas do alpha, e não decisões de projeto.
+É melhor ler isto aqui do que descobrir à meia-noite. Algumas são do processador, e as outras são lacunas ainda abertas.
 
-- **Métodos** não podem ter parâmetros de tipo. Uma [função](carla/generics) pode.
-- **Arrays dentro de tuplas** podem ser medidos, mas não montados. `@json(text, ptr)` pode preencher um que está em memória alocada.
-- **`@field(&p, ...)`** só funciona para o primeiro membro. Guarde o ponteiro em uma variável antes.
-- **Tipos de tupla escritos em linha em um builtin**, como em `@sizeof(|int, byte|)`, são divididos na vírgula. Dê um nome ao tipo com `using`.
-- **Bits de um registrador** (`reg[mem, 0x2000, 32, 0..3]`) só são escritos com `=` e um literal binário, e lidos com `.*`. Um tipo com [campos](carla/register-types) aceita qualquer valor.
 - **Um bit por um ponteiro**, como em uma função com `self`, é uma leitura e uma escrita, e não uma instrução. `PORTB.led = true;`, pelo nome, é um único `sbi` no Arduino Uno.
-- **`half` e `float16`**, como `short` e `int16`, são nomes diferentes: ir de um para o outro precisa de `as`.
-- **Ponto flutuante** funciona em x86_64 e pelo LLVM, e não em AVR ou Xtensa. `float16` precisa de um processador com F16C.
-- **Números de mais de 64 bits** não podem ser argumentos de uma função de C. No Windows eles ainda não foram testados.
-- **`nopanic!`** dá zero depois de um panic, sem dizer que houve um. Devolva `|T, bool|` quando isso importa.
-- **`atomic!` em um registrador do hardware** compila, mas só é seguro como descrito em [atômicos](carla/atomics).
-- **`asm!`** só vai dentro de uma função, os operandos têm até 64 bits (32 no ESP32), e um argumento da função não pode ser um `out`: copie-o para um `let` antes.
-- **Nomes globais comuns**, como `c`, `i` ou `total`, podem bater com variáveis locais da biblioteca padrão: o erro aponta para um arquivo de `~/.carla/libs`.
-
-- **Os argumentos de uma função comum** são conferidos pelo jeito como a máquina os guarda, e não pelos nomes. Um `float64` no lugar de um `int` é um erro, e um `Id` no lugar de um `Price`, um `int32` no lugar de um `int`, ou até um texto no lugar de um `int` entram. Atribuições, `return` e [sobrecargas](carla/overloads) conferem o tipo exato.
-- **`break` e `continue`** pulam os `defer`s da volta que terminam. Um `return` os roda: veja [defer](carla/defer).
-- **Uma função que termina sem um valor** dá zero, e não há aviso.
-- **Parênteses em um `constexpr`** deixam a condição falsa: veja [alvos na compilação](carla/constexpr).
-- **Uma função sobrecarregada chamada acima da declaração**, no mesmo arquivo, pode terminar em `Function ... not found`. Coloque-a antes.
+- `atomic!` **em um registrador do hardware** compila, mas só é seguro como descrito em [atômicos](carla/atomics).
+- **Ponto flutuante** em AVR e Xtensa, e `float16` em um processador sem F16C, é feito por software: dá os mesmos números, bem mais devagar.
+- **Números de mais de 64 bits** vão para uma função de C pelo valor só em Linux x86_64, e só os inteiros. Nos outros alvos, e para um `float128`, é um erro: dê o endereço. No Windows eles ainda não foram testados.
+- `asm!` só vai dentro de uma função, e os operandos têm até 64 bits (32 no ESP32).
 
 # Leia um erro {#errors}
 
@@ -5570,7 +5602,6 @@ A seta fica no começo do comando, e não no lugar exato, então com uma linha l
 | `-> needs a pointer to a tuple` | A variável é a tupla: use `let p := &x;` e `p->0.*` |
 | `cannot take a reference to a temporary value` | Chame com `::` no lugar do ponto |
 | `has no extended function` | O método não é deste tipo, ou o arquivo que tem o `extend` não foi importado |
-| `Syntax error: 'x' is not an allocation` | Um parâmetro recebeu um valor. Copie-o para um `let` |
 | `Norn: ...` | Uma macro, um `@for` ou um `@match`, antes do compilador |
 
 ## Sem uma linha

@@ -28,7 +28,7 @@
 | [parallel, parallel_math](stdlib/parallel) | ترتب، تقلب وتضرب المصفوفات فكاع الـ cores |
 | [files](stdlib/files) | فيشيات ودوسيات، ب buffer |
 | [clock](stdlib/time-and-random) | الوقت والنعاس |
-| [sys](stdlib/sys) | `read`, `write` |
+| [sys, args](stdlib/sys) | `read`, `write`, `program_args` |
 | [net/request, net/dns](stdlib/net) | كليان TCP وتقليب ديال DNS |
 | [hal](stdlib/hal)، ‏[embedded](stdlib/embedded) | الـ pins والـ buses ديال البوردات، و drivers لأي وحدة فيهم |
 
@@ -764,6 +764,24 @@ to the terminal
 ```
 
 `read(fd, buffer, size)` كتعطي شحال من بايت، 0 فاللخر وعدد سالب ملي كيكون غلط. فالميكروكونطرولور، `write` كتمشي للبور السيري.
+
+## الكلمات ديال الأمر
+
+اللي تكتب من بعد سمية البروغرام، بحال ف `carla run -- notes.txt -v`. الكلمة 0 هي البروغرام، واللي ما كايناش هي نص خاوي. فالويب و ف ميكروكونطرولور ما كاين حتى وحدة.
+
+```carla
+..@import("args");
+
+-- in main
+let words := program_args();
+io.printf("% %\n", words.len(), words.has("-v"));
+for int i = 1; i < words.len(); i++ { io.println(words.at(i)); }
+words.deinit();
+```
+
+```output
+1 0
+```
 
 # net {#net}
 

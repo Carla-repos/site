@@ -28,7 +28,7 @@
 | [parallel, parallel_math](stdlib/parallel) | 用所有内核排序、搜索和做矩阵乘法 |
 | [files](stdlib/files) | 文件和文件夹，带缓冲 |
 | [clock](stdlib/time-and-random) | 时间和休眠 |
-| [sys](stdlib/sys) | `read`, `write` |
+| [sys, args](stdlib/sys) | `read`, `write`, `program_args` |
 | [net/request, net/dns](stdlib/net) | TCP 客户端和 DNS 查询 |
 | [hal](stdlib/hal)、[embedded](stdlib/embedded) | 开发板的引脚和总线，以及适用于任何开发板的驱动 |
 
@@ -764,6 +764,24 @@ to the terminal
 ```
 
 `read(fd, buffer, size)` 给出字节数，结束时为 0，出错时为负数。在微控制器上，`write` 会写到串口。
+
+## 命令行参数
+
+程序名之后写的内容，例如 `carla run -- notes.txt -v`。第 0 个是程序本身，不存在的那个是空文本。在网页和微控制器上一个也没有。
+
+```carla
+..@import("args");
+
+-- in main
+let words := program_args();
+io.printf("% %\n", words.len(), words.has("-v"));
+for int i = 1; i < words.len(); i++ { io.println(words.at(i)); }
+words.deinit();
+```
+
+```output
+1 0
+```
 
 # net {#net}
 

@@ -48,7 +48,7 @@ extend Site {
             self.*.project_section(EVA, AT_EVA, none),
             self.*.project_section(SAKE, AT_SAKE, none),
             community(),
-            section(AT_END, 0, .center, Column(about("Carla 26.8 patch 3 (alpha). This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.", 14), out_link("The code of this page", SITE_CODE, MUTED))::gap(6)::cross(.start)),
+            section(AT_END, 0, .center, Column(about("Carla 27.0 (stable-beta), The first stable release. This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.", 14), out_link("The code of this page", SITE_CODE, MUTED))::gap(6)::cross(.start)),
         )::cross(.stretch)
     }
 

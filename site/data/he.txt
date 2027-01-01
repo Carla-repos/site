@@ -118,8 +118,8 @@ Low level when you want it, comfortable when you need it. With its own backend, 
 = קרובה לחומרה כשרוצים, נוחה כשצריך. עם backend משלה, בלי libc ובלי LLVM בדרך.
 Get started
 = מתחילים כאן
-Version 26.8 patch 3 (alpha)
-= גרסה ⁦26.8 patch 3 (alpha)⁩
+Version 27.0 (stable-beta)
+= גרסה ⁦27.0 (stable-beta)⁩
 a static hello world
 = hello world סטטי
 in an ordinary integer
@@ -128,8 +128,8 @@ libraries to link
 = ספריות לקשר
 of RAM in its smallest target
 = זיכרון RAM ביעד הקטן ביותר
-Carla 26.8 patch 3 (alpha). This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.
-= ⁦Carla 26.8 patch 3 (alpha)⁩. גם הדף הזה נכתב ב-Carla: ‏carla-ui וה-WebAssembly של Morgana, בלי אף שורת HTML.
+Carla 27.0 (stable-beta), The first stable release. This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.
+= ⁦Carla 27.0 (stable-beta)⁩, The first stable release. גם הדף הזה נכתב ב-Carla: ‏carla-ui וה-WebAssembly של Morgana, בלי אף שורת HTML.
 
 # ---------------------------------------------------------------- the apps
 Don't read about it. Touch it.
@@ -168,8 +168,8 @@ What you read is what runs
 = מה שקוראים הוא מה שרץ
 A multi-paradigm systems language. The layout of your data, the calls to the kernel and what happens at compile time are all in the source.
 = שפת מערכת רב-פרדיגמטית. פריסת הנתונים, הקריאות לקרנל ומה שקורה בזמן ההידור, הכול כתוב בקוד המקור.
-Carla is in alpha. The docs have a page with what is missing, and it is worth reading before a serious project.
-= Carla נמצאת בשלב alpha. בתיעוד יש דף עם מה שחסר, וכדאי לקרוא אותו לפני פרויקט רציני.
+Carla left the alpha in 27.0, and is in stable-beta. The docs have a page with what is still missing.
+= Carla יצאה מה-alpha בגרסה 27.0, והיא ב-stable-beta. בתיעוד יש דף עם מה שעדיין חסר.
 Read the docs
 = לקריאת התיעוד
 Nothing implicit

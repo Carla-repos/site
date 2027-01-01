@@ -118,8 +118,8 @@ Low level when you want it, comfortable when you need it. With its own backend, 
 = Bajo nivel cuando lo quieres, cómodo cuando lo necesitas. Con su propio backend, sin libc y sin LLVM de por medio.
 Get started
 = Empieza aquí
-Version 26.8 patch 3 (alpha)
-= Versión 26.8 patch 3 (alpha)
+Version 27.0 (stable-beta)
+= Versión 27.0 (stable-beta)
 a static hello world
 = un hello world estático
 in an ordinary integer
@@ -128,8 +128,8 @@ libraries to link
 = bibliotecas que enlazar
 of RAM in its smallest target
 = de RAM en el objetivo más pequeño
-Carla 26.8 patch 3 (alpha). This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.
-= Carla 26.8 patch 3 (alpha). Esta página también está hecha en Carla: carla-ui y el WebAssembly de Morgana, sin escribir HTML.
+Carla 27.0 (stable-beta), The first stable release. This page is made in Carla too: carla-ui and the WebAssembly of Morgana, with no line of HTML.
+= Carla 27.0 (stable-beta), The first stable release. Esta página también está hecha en Carla: carla-ui y el WebAssembly de Morgana, sin escribir HTML.
 
 # ---------------------------------------------------------------- the apps
 Don't read about it. Touch it.
@@ -168,8 +168,8 @@ What you read is what runs
 = Lo que lees es lo que se ejecuta
 A multi-paradigm systems language. The layout of your data, the calls to the kernel and what happens at compile time are all in the source.
 = Un lenguaje de sistemas multiparadigma. La disposición de tus datos, las llamadas al kernel y lo que pasa al compilar están todos en el código.
-Carla is in alpha. The docs have a page with what is missing, and it is worth reading before a serious project.
-= Carla está en alpha. La documentación tiene una página con lo que falta, y vale la pena leerla antes de un proyecto serio.
+Carla left the alpha in 27.0, and is in stable-beta. The docs have a page with what is still missing.
+= Carla salió del alpha en la 27.0, y está en stable-beta. La documentación tiene una página con lo que todavía falta.
 Read the docs
 = Leer la documentación
 Nothing implicit

@@ -10,7 +10,7 @@ Carla 给你 C 的控制力，却没有它隐藏的部分：数据的布局、�
 - **编译时反射。** 类型的名称、大小和注记在你的程序里都是普通的值。
 - **PC 和芯片用同一份源码。** `constexpr` 为每个目标平台选出需要的代码块。
 
-Carla 处于 alpha 阶段：请做好会有不兼容改动的准备，并在用于正式项目之前阅读[已知限制](carla/known-limitations)。
+自 27.0（“The first stable release”）起，Carla 进入 stable-beta 阶段：它已经可以使用，尚缺的功能列在[已知限制](carla/known-limitations)中。
 
 ## 从源码到程序
 
@@ -157,7 +157,7 @@ io.printf("% %\n", c, limit);
 
 常量也可以写明类型，`const limit: uint8 = 200;`，也可以放在函数里。只有常量是全局的：程序在函数之外没有变量。
 
-`let` 和 `var` 声明的是同样的变量。两者的区别只在[绑定](carla/if)中体现，并且都可以再次赋值。参数不可以：要修改它，请复制到一个变量中。
+`let` 和 `var` 声明的是同样的变量。两者的区别只在[绑定](carla/if)中体现，并且都可以再次赋值，参数也一样。
 
 ## 没有隐式转换
 
@@ -691,7 +691,7 @@ Id 42, 16 bytes
 4
 ```
 
-从一个类型转到它的另一个名称需要 `as`，两者布局相同时没有任何开销。`sizeof(T)` 是 `@sizeof` 的简写。
+语言为同一类型提供的不同名称，例如 `half` 与 `float16`、`short` 与 `int16`、`long` 与 `int64`，可以自由混用。你用 `using` 创建的名称是独立的类型，需要 `as`，两者布局相同时没有任何开销。`sizeof(T)` 是 `@sizeof` 的简写。
 
 ## 类型中的类型
 
@@ -729,7 +729,7 @@ Price price = id;
 You defined price as a Price but was found Id
 ```
 
-调用的参数目前还没有同样严格的检查：`Id` 可以传入接收 `Price` 的函数。这是[已知限制](carla/known-limitations)之一。
+调用的参数也同样严格检查：`Id` 不能传入接收 `Price` 的函数。
 
 ## 数字保留它的运算符
 
@@ -898,13 +898,12 @@ negative
 
 ## 参数
 
-参数是传入值的名称，不能赋值。要修改它，请复制到变量中：
+参数是一个以传入值开始的变量。对它的修改不会被调用者看到：
 
 ```carla
 int count_digits = fn(int n) {
-    let left := n;
     let digits := 1;
-    while left >= 10 { left /= 10; digits++; }
+    while n >= 10 { n /= 10; digits++; }
     digits
 }
 
@@ -1756,19 +1755,17 @@ use 2
 close 2
 ```
 
-循环内的 `return` 也会运行它。**`break` 和 `continue` 目前不会**：在它们结束的那一轮，主体的 `defer` 会被跳过。如果这很重要，请把主体放进函数，并用 `return` 离开该轮：
+循环内部的 `return`、`break` 和 `continue` 也会运行它：
 
 ```carla
 void close = fn(int i) { io.printf("close %\n", i); }
 
-void turn = fn(int i) {
+-- in main
+for let i : 0..3 {
     defer close(i);
-    if i == 1 : return;
+    if i == 1 { continue; }
     io.printf("use %\n", i);
 }
-
--- in main
-for let i : 0..3 { turn(i); }
 ```
 
 ```output
@@ -1781,7 +1778,22 @@ close 2
 
 ## 后面可以写什么
 
-一次调用，或者在它给出你不需要的值时写 `_ = call();`。如果要做多件事，请写一个函数，或写多个 `defer`。因 [panic](carla/panic) 而结束的程序不会运行它们，除非途中有 `nopanic!`。
+一次调用，在它给出你不需要的值时写 `_ = call();`，或者用一个代码块来做多件事。代码块中不能有 `return`。因 [panic](carla/panic) 而结束的程序不会运行它们，除非途中有 `nopanic!`。
+
+```carla
+-- in main
+let used := 0;
+defer {
+    io.printf("used %\n", used);
+    io.println("bye");
+}
+used = 5;
+```
+
+```output
+used 5
+bye
+```
 
 # Panic {#panic}
 
@@ -1840,7 +1852,21 @@ still here
 
 这是在编译时完成的，方法是为可能 panic 的函数生成第二个版本。没有展开表，在微控制器上也能用，没有 `nopanic!` 的程序不付出任何代价。
 
-这个零并不能说明是发生了 panic，还是答案确实为 0。如果这很重要，请返回 `|T, bool|`，在正常路径上给出 `true`。
+零并不能说明是发生了 panic，还是答案本来就是 0。用 `nopanic!(...)` 包住一次调用就能知道：它给出值和一个 `bool`，正常结束时为 `true`。它适用于任何函数；对于没有返回值的函数，只给出 `bool`：
+
+```carla
+int half_of = fn(int x) { if x < 0 { panic!("negative"); } x / 2 }
+
+-- in main
+let value, ok := nopanic!(half_of(8));
+io.printf("% %\n", value, ok);
+if var half, fine := nopanic!(half_of(-8)); !fine { io.println("there was a panic"); }
+```
+
+```output
+4 1
+there was a panic
+```
 
 ## 结束之前
 
@@ -2141,7 +2167,27 @@ io.printf("% %\n", a[0], b[0]);
 1 9
 ```
 
-函数接收的是指针，`.[int; 2]*` 或 `int*`，而不是数组本身。
+函数可以接收数组 `.[int; 2]`，也可以返回数组：那是一份副本。使用指针 `.[int; 2]*` 或 `int*` 则不会复制。
+
+## 指针数组
+
+元素可以是指针。`.[int*; 2]` 包含两个指针，而 `.[int; 2]*` 只是一个指向数组的指针：
+
+```carla
+.[int*; 2] swapped = fn(.[int*; 2] pair) { .[int*; 2] { pair[1], pair[0] } }
+
+-- in main
+let a := 1;
+let b := 2;
+let both := .[int*; 2] { &a, &b };
+both[1].* = 20;
+let other := swapped(both);
+io.printf("% % %\n", b, other[0].*, other[1].*);
+```
+
+```output
+20 20 1
+```
 
 ## 元组数组与文本数组
 
@@ -2786,7 +2832,7 @@ can't call `pick`
 ```
 
 ## Footer
-方法不能有自己的类型参数：请把它写成函数。如果整个类型都随 `T` 变化，请使用[宏](carla/macros)，就像 [containers](stdlib/containers) 的 `VEC` 和 `MAP` 那样。
+方法也可以有自己的类型参数，例如 `extend` 中的 `int count = fn<T: Shape>(self, T x) { ... }`。如果整个类型都随 `T` 变化，请使用[宏](carla/macros)，就像 [containers](stdlib/containers) 的 `VEC` 和 `MAP` 那样。
 
 ## References
 - 说明 `T` 必须能做什么|carla/concepts
@@ -3057,7 +3103,7 @@ io.printf("% %\n", answer, f == ::square);
 没有人检查这些参数，既不检查数量也不检查类型。使用回调的程序行为异常时，请先检查它们。
 
 ## Footer
-`fn_ref` 只是一个地址：参数不会检查，调用也不返回值，所以请通过指针写出结果。没有闭包，也没有匿名函数，重载的名称也没有唯一的地址。带有 [concept](carla/generics) 的函数，在另一个拥有 `T` 的函数内部，以 `::name<T>` 给出地址。
+`fn_ref` 只是一个地址：参数不会检查，返回什么由调用者说明，例如 `fn f(7) as int`。比寄存器更大的结果，即元组，请通过指针写出。没有闭包，也没有匿名函数，重载的名称也没有唯一的地址。带有 [concept](carla/generics) 的函数，在另一个拥有 `T` 的函数内部，以 `::name<T>` 给出地址。
 
 # 声明 {#unfold}
 
@@ -4237,9 +4283,9 @@ not Windows
 the same
 ```
 
-有两点需要知道，因为它们不会报错：
+有两点需要知道：
 
-- **不能用括号。** Runa 目前还不理解条件中的括号：`arch == x86_64 and (os == Linux or os == Darwin)` 永远为假。请展开它：`arch == x86_64 and os == Linux or arch == x86_64 and os == Darwin`。
+- **括号用于分组**，和 Lua 一样：`arch == x86_64 and (os == Linux or os == Darwin)`。
 - **不存在的名称是 `nil`。** `os == Linus` 在所有目标平台上都为假，代码块会悄悄消失。
 
 没有被选中的代码块只需要花括号配对正确：编译器不读取其中的内容，所以里面的错误只会在另一个目标平台上出现。请不时为所有目标平台构建一次。
@@ -4346,7 +4392,7 @@ void main = fn() {
 | `reg[mem, 0x2000, 32, ro]` | 只读；还有只写的 `wo` 和 `rw` |
 | `reg[io, 0x25, 8, 0..3]`, `0..=2` | 只有这些位 |
 
-整个位置与其他值一样使用。位用 `=` 和二进制字面量写入，用 `.*` 和 `as` 读取：
+整个位置与其他值一样使用。位用 `=`、`+=` 等写入，用 `.*` 和 `as` 读取。其他位保持不变；对于运行时才知道的值，放不下的部分会被舍去：
 
 ```carla
 -- in main
@@ -5317,7 +5363,7 @@ carla pkg -u author@lib        # update
 
 # 插件 {#plugins}
 
-插件为 `carla` 增加命令。它是用 Carla 编写的库，只有调用它的命令时 `carla` 才会打开它。需要 Carla 26.8+patch-5 或更新的版本。
+插件为 `carla` 增加命令。它是用 Carla 编写的库，只有调用它的命令时 `carla` 才会打开它。需要 Carla 27.0 或更新的版本。
 
 ```shell
 carla plugins                           # the ones that are installed
@@ -5512,27 +5558,13 @@ carla lsp      # started by the editor, not by you
 
 # 已知限制 {#known-limitations}
 
-在这里读到它们，好过在半夜才发现。它们是 alpha 阶段的缺口，而不是设计上的决定。
+在这里读到它们，好过在半夜才发现。有些来自处理器本身，其余是尚未补上的缺口。
 
-- **方法**不能有类型参数。[函数](carla/generics)可以。
-- **元组中的数组**可以测量，但不能构建。`@json(text, ptr)` 可以填充位于已分配内存中的数组。
-- **`@field(&p, ...)`** 只对第一个成员有效。请先把指针存入变量。
-- **直接写在内建中的元组类型**，例如 `@sizeof(|int, byte|)`，会在逗号处被拆开。请用 `using` 给类型命名。
-- **寄存器的位**（`reg[mem, 0x2000, 32, 0..3]`）只能用 `=` 和二进制字面量写入，用 `.*` 读取。带[字段](carla/register-types)的类型接受任何值。
 - **通过指针访问一位**，例如在带 `self` 的函数中，是一次读取加一次写入，而不是一条指令。直接用名称的 `PORTB.led = true;` 在 Arduino Uno 上是一条 `sbi`。
-- **`half` 与 `float16`**，以及 `short` 与 `int16`，是不同的名称：互相转换需要 `as`。
-- **浮点数**在 x86_64 上和通过 LLVM 时可用，在 AVR 和 Xtensa 上不可用。`float16` 需要带 F16C 的处理器。
-- **超过 64 位的数字**不能作为 C 函数的参数。在 Windows 上还没有测试过。
-- **`nopanic!`** 在 panic 之后给出零，但不说明发生过 panic。如果这很重要，请返回 `|T, bool|`。
-- **对硬件寄存器使用 `atomic!`** 可以编译，但只在[原子操作](carla/atomics)中所述的情况下才安全。
-- **`asm!`** 只能写在函数里，操作数最多 64 位（ESP32 上为 32 位），函数的参数不能作为 `out`：请先复制到 `let`。
-- **常见的全局名称**，例如 `c`、`i` 或 `total`，可能与标准库的局部变量冲突：错误会指向 `~/.carla/libs` 中的文件。
-
-- **普通函数的参数**按机器保存它们的方式检查，而不是按名称。用 `float64` 代替 `int` 是错误，但用 `Id` 代替 `Price`、用 `int32` 代替 `int`，甚至用文本代替 `int`，都能通过。赋值、`return` 和[重载](carla/overloads)会检查确切的类型。
-- **`break` 和 `continue`** 会跳过它们所结束的那一轮的 `defer`。`return` 会运行它们：请看 [defer](carla/defer)。
-- **没有返回值就结束的函数**会给出零，而且没有警告。
-- **`constexpr` 中的括号**会使条件为假：请看[编译时目标平台](carla/constexpr)。
-- **在声明上方调用的重载函数**，如果在同一文件中，可能以 `Function ... not found` 结束。请把声明放在前面。
+- **对硬件寄存器使用** `atomic!` 可以编译，但只在[原子操作](carla/atomics)中所述的情况下才安全。
+- **浮点数**在 AVR 和 Xtensa 上，以及 `float16` 在没有 F16C 的处理器上，由软件完成：结果相同，但慢得多。
+- **超过 64 位的数字**只有在 x86_64 Linux 上才能按值传给 C 函数，而且只限整数。在其他目标平台上，以及对于 `float128`，这是错误：请传地址。在 Windows 上还没有测试过。
+- `asm!` 只能写在函数里，操作数最多 64 位（ESP32 上为 32 位）。
 
 # 读懂错误 {#errors}
 
@@ -5570,7 +5602,6 @@ carla lsp      # started by the editor, not by you
 | `-> needs a pointer to a tuple` | 变量是元组本身：请用 `let p := &x;` 和 `p->0.*` |
 | `cannot take a reference to a temporary value` | 请用 `::` 代替点来调用 |
 | `has no extended function` | 该方法不属于这个类型，或者没有导入包含 `extend` 的文件 |
-| `Syntax error: 'x' is not an allocation` | 对参数进行了赋值。请复制到 `let` |
 | `Norn: ...` | 宏、`@for` 或 `@match` 的问题，发生在编译器之前 |
 
 ## 没有行号的错误

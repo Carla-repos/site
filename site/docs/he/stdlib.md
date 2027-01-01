@@ -28,7 +28,7 @@
 | [parallel, parallel_math](stdlib/parallel) | מיון, חיפוש וכפל מטריצות בכל הליבות |
 | [files](stdlib/files) | קבצים ותיקיות, עם חוצץ |
 | [clock](stdlib/time-and-random) | זמן והמתנה |
-| [sys](stdlib/sys) | `read`, `write` |
+| [sys, args](stdlib/sys) | `read`, `write`, `program_args` |
 | [net/request, net/dns](stdlib/net) | לקוח TCP וחיפוש DNS |
 | [hal](stdlib/hal), [embedded](stdlib/embedded) | הפינים והאפיקים של הלוחות, ודרייברים לכל לוח |
 
@@ -764,6 +764,24 @@ to the terminal
 ```
 
 `read(fd, buffer, size)` נותן את מספר הבתים, 0 בסוף ומספר שלילי עבור שגיאה. במיקרו-בקר, `write` הולך לפורט הטורי.
+
+## המילים של הפקודה
+
+מה שנכתב אחרי שם התוכנית, כמו ב-`carla run -- notes.txt -v`. מילה 0 היא התוכנית, ומילה שלא קיימת היא טקסט ריק. ברשת ובמיקרו-בקר אין אף אחת.
+
+```carla
+..@import("args");
+
+-- in main
+let words := program_args();
+io.printf("% %\n", words.len(), words.has("-v"));
+for int i = 1; i < words.len(); i++ { io.println(words.at(i)); }
+words.deinit();
+```
+
+```output
+1 0
+```
 
 # net {#net}
 

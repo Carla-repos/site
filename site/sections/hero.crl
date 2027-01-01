@@ -29,7 +29,7 @@ extend Site {
             Gap(28),
             Wrap(self.*.download_button(false), play, docs_button("Get started", "carla/getting-started", MUTED))::gap(14)::cross(.center),
             Gap(14),
-            about("Version 26.8 patch 3 (alpha)", 13),
+            about("Version 27.0 (stable-beta)", 13),
         )::cross(.start);
         let code := self.*.code_view(HERO_EXAMPLE, GRAPE);
 
