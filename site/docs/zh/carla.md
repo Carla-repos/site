@@ -5177,8 +5177,10 @@ workspace/
 | --- | --- |
 | `carla init` | 把当前文件夹变成 Carla 项目 |
 | `carla build` | 编译，可用[这些选项](carla/build) |
+| `carla run` | 构建并运行：在本机、浏览器或开发板上。每 3 次询问一次目标平台 |
 | `carla upload` | [把程序发送到开发板](carla/upload) |
 | `carla pkg` | [包](carla/packages)：`-i author@lib` 安装，`-u author@lib` 更新，`-g` 使用全局路径 |
+| `carla plugins` | [插件](carla/plugins)：为 `carla` 增加命令 |
 | `carla regs` | 根据厂商文件生成芯片的寄存器：[外设](carla/peripherals) |
 | `carla lsp` | 语言服务器，供[编辑器](carla/editors)使用 |
 | `carla version`, `carla help` | 版本；所有命令及其选项 |
@@ -5259,6 +5261,8 @@ trick 是作用于整个编译器的选项，而不是某一个命令：
 | `--larch:<machine>` | `-t llvm` 的机器：`x86_64-linux`、`riscv64-linux`、某个内核或芯片 |
 | `--libc` | 在 Linux 上使用 `-t llvm` 时，链接该机器的 glibc。默认没有 libc |
 
+[插件](carla/plugins)可以增加其他的 trick。
+
 ## 供 C 使用的库
 
 使用 `static-archive` 或 `shared-object` 时，项目会给出一个库。只有带 [export](carla/unfold) 的函数才有 C 能找到的名称：
@@ -5300,7 +5304,7 @@ carla pkg -u author@lib        # update
 | 在项目中 | `./libs` | `./libs` | `@import("./../libs/foo.h.crl")`，从 `src` 导入 |
 | 使用 `-g` | `~/.carla/shared` | `~/.carla/libs` | `@import("foo.h")` |
 
-然后把 `"shared:foo"` 加到[构建产物](carla/build)的 `libs` 中。包来自 GitHub，`-p` 可以选择其他提供方。
+在项目中，`carla pkg` 随后会把 `"shared:foo"` 写入 `target.eva` 的 `libs`，并把导入写入主文件；使用 `--no-setup` 则不做任何修改。包来自 GitHub，`-p` 可以选择其他提供方。
 
 ## 发布第一个之前
 
@@ -5310,6 +5314,171 @@ carla pkg -u author@lib        # update
 - **说明支持哪些系统**，即 `lib-binaries` 中有文件的系统。缺少时，`carla pkg` 会说明该包不适用于那台机器。
 
 对于网页，`lib-binaries` 中的 `<repository>-web.js` 会安装为 `<repository>.js`，并进入使用者的页面。之后才打开的库命名为 `lib<repository>-<part>-<target>`。
+
+# 插件 {#plugins}
+
+插件为 `carla` 增加命令。它是用 Carla 编写的库，只有调用它的命令时 `carla` 才会打开它。需要 Carla 26.8+patch-5 或更新的版本。
+
+```shell
+carla plugins                           # the ones that are installed
+carla plugins -i author@repository      # installs one; -i ./folder is from this machine
+carla plugins -u name                   # gets it again, from the same place
+carla plugins -r name                   # removes it
+```
+
+插件以你的身份运行，你在这台机器上能做的事它都能做。从仓库安装之前 `carla` 会询问：只对你信任的作者选择同意。
+
+一个例子是 [hot-reload](https://github.com/devlucasfs/carla-hot-reload)：在你编写 carla-ui 应用时，实时显示在手机、浏览器或窗口中。
+
+## 第一个插件
+
+`carla plugins -n hello` 会创建一个已经能用的项目。整个插件都在一个文件里：
+
+```carla file:src/main.crl | save
+..@import("plugin");
+..@import("stdio");
+
+!!CONFIG {
+    name: "hello",
+    reason: "Says hello",
+    version: "1.0",
+    author: "Ana",
+}
+
+int hello = fn(plugin carla) {
+    for let i : 0..carla.number("times") { printf("hello, %!\n", carla.arg(0)); }
+    0
+}
+
+void setup = fn(plugin carla) {
+    let command := carla.add_command("hello", "Says hello", ::hello);
+    command.add_arg("who", "Who gets it")::otherwise("world");
+    command.add_flag("times", "t", "How many times")::number(1, 10)::otherwise("1");
+}
+
+PLUGIN(setup)
+```
+
+安装这个文件夹，命令就有了：
+
+```shell
+carla plugins -i ./hello
+carla hello ana --times 2
+```
+
+```text
+hello, ana!
+hello, ana!
+```
+
+`carla hello --help` 由同一份代码生成，写错时会提示正确的写法：
+
+```text
+[Carla FAIL]: there is no flag `--tims`. Is it `--times`?
+```
+
+## 插件的信息
+
+`!!CONFIG` 的字段可以按任意顺序书写，它会生成函数 `config()`，返回包含所有字段的[元组](carla/tuples)。没有写的字段是 nil。
+
+| 字段 | 用途 |
+| --- | --- |
+| `name`, `reason`, `version`, `author` | 必填。名称只能包含小写字母、数字、`-` 和 `_` |
+| `license`, `site`, `contact`, `notes` | 显示在帮助中 |
+| `needs` | 可以使用的最旧的 Carla 版本 |
+
+`carla help` 会把它们和命令一起显示。它读取安装插件时生成的文件 `plugin.eva`，不会运行插件的任何代码。
+
+# 插件内部 {#plugin-api}
+
+`setup` 说明有什么，函数负责执行。命令中写的内容会在调用函数之前检查。
+
+## 选项与参数
+
+在命令上调用 `add_flag` 只对该命令有效，在 `carla` 上调用则对插件的所有命令有效。单独使用时，选项只有“有”或“没有”。加上下面可以连续书写的规则之一，它就带有值：
+
+| 规则 | 用途 |
+| --- | --- |
+| `takes("<file>")` | 任意文本。帮助中就这样显示 |
+| `number(low, high)` | 两者之间的数字 |
+| `one_of("a", "b")` | 这些文本之一 |
+| `is_file()` | 存在的文件 |
+| `needed()` | 没有它命令就不运行 |
+| `otherwise("x")` | 没有人写时的值 |
+
+## Trick
+
+[trick](carla/build) 是可用于 `carla` 任何命令的选项。它的函数在命令之前调用，并且可以修改命令的选项：
+
+```carla file:src/main.crl | save
+..@import("plugin");
+
+!!CONFIG { name: "for-web", reason: "Any command, for the web", version: "1.0", author: "Ana" }
+
+int for_web = fn(plugin carla) {
+    if !carla.set_flag("target", "wasm64-web") { carla.warn("this command has no target"); }
+    0
+}
+
+void setup = fn(plugin carla) { carla.add_trick("for-web", "In the browser", ::for_web); }
+
+PLUGIN(setup)
+```
+
+```shell
+carla build --for-web
+```
+
+加上规则后它会带有值，例如 `--color:red`，用 `carla.value()` 取得。当函数返回非 0 的数字时，命令不会运行。
+
+## 函数能做什么
+
+| 方法 | 用途 |
+| --- | --- |
+| `arg(i)`, `args()` | 不带 `-` 的内容，以及数量 |
+| `flag(name)`, `number(name)`, `has(name)` | 选项的值、作为数字的值，以及它是否存在 |
+| `run(...)`, `output(...)` | 运行程序并等待；第二个返回它输出的内容。`"carla"` 就是当前这个编译器 |
+| `start(...)`, `stop(p)`, `wait(p)`, `is_running(p)` | 同时继续运行的程序 |
+| `ask(title, ...)`, `sure(question)` | 用方向键回答的问题。没有人回答时为 -1 |
+| `good`, `warn`, `bad`, `note` | 终端中的一行 |
+| `open(address)` | 打开浏览器 |
+| `mark(folder)` | 文件夹中的文件改变时会改变的数字 |
+| `setting(section, name)`, `variable(name)` | 来自 `target.eva` 和环境变量。不存在时为 nil |
+| `project_folder()`, `own_folder()`, `machine()`, `version()` | 它所在的位置 |
+
+有了 `mark`，每次修改后自动构建的命令就是一个循环：
+
+```carla file:src/watch.crl | save
+..@import("plugin");
+..@import("clock");
+
+int watch = fn(plugin carla) {
+    let seen := carla.mark("./src");
+    while true {
+        sleep_ms(200);
+        let now := carla.mark("./src");
+        if now != seen { seen = now; _ = carla.run("carla", "build"); }
+    }
+    0
+}
+```
+
+- **这些方法返回的文本**在命令结束之前有效。
+- **只有第一个线程**可以调用它们。其他线程修改一个值，由第一个线程查看。
+- **启动的程序**会随命令一起结束。
+
+## 发布插件
+
+把项目推送到仓库，想用的人输入 `carla plugins -i author@repository`。它会在那边编译，除非已经构建好：
+
+```shell
+carla plugins --pack        # fills lib-binaries/<machine>/
+```
+
+在每个系统上运行它，并把该文件夹放进仓库。插件的其他程序用 `setup` 中的 `add_program(name, main, libs)` 添加，文件夹 `files` 中的内容也会一起安装。
+
+## References
+- 每个命令的选项|carla/build
 
 # 编辑器 {#editors}
 

@@ -5177,8 +5177,10 @@ workspace/
 | --- | --- |
 | `carla init` | كترد الدوسي اللي نتا فيه مشروع ديال Carla |
 | `carla build` | كتكومبيلي، ب [هاد الـ flags](carla/build) |
+| `carla run` | كتبني وكتخدم: هنا، ف الـ browser ولا ف بورد. كتسول على الجهاز مرة ف كل 3 |
 | `carla upload` | [كتصيفط البروغرام لبورد](carla/upload) |
 | `carla pkg` | [Packages](carla/packages): ‏`-i author@lib` كتإنسطالي، `-u author@lib` كتحدث، `-g` كتخدم بالطريق العامة |
+| `carla plugins` | [Plugins](carla/plugins): كوموندات زايدين ل `carla` |
 | `carla regs` | الـ registers ديال شيب، من الفيشي ديال الشركة: [peripherals](carla/peripherals) |
 | `carla lsp` | الـ language server، لـ [editors](carla/editors) |
 | `carla version`, `carla help` | النسخة؛ كل كوموند بالـ flags ديالها |
@@ -5259,6 +5261,8 @@ artifacts: [
 | `--larch:<machine>` | الماشين ديال `-t llvm`: ‏`x86_64-linux`, `riscv64-linux`، ‏core ولا شيب |
 | `--libc` | مع `-t llvm` ف Linux، كيلينكي glibc ديال داك الماشين. فالعادة ما كاينش libc |
 
+شي [plugin](carla/plugins) يقدر يزيد وحدين خرين.
+
 ## مكتبة ل C
 
 ب `static-archive` ولا `shared-object`، المشروع كيعطي مكتبة. غير الفونكسيونات اللي عندهم [export](carla/unfold) عندهم سمية اللي تقدر تلقاها C:
@@ -5300,7 +5304,7 @@ carla pkg -u author@lib        # update
 | فالمشروع | `./libs` | `./libs` | `@import("./../libs/foo.h.crl")`، من `src` |
 | ب `-g` | `~/.carla/shared` | `~/.carla/libs` | `@import("foo.h")` |
 
-من بعد زيد `"shared:foo"` ل `libs` ديال [artifact](carla/build). الـ packages كيجيو من GitHub، و `-p` كتختار مزود آخر.
+ف مشروع، `carla pkg` من بعد كتحط `"shared:foo"` ف `libs` ديال `target.eva`، والـ import ف الفيشي الرئيسي؛ ب `--no-setup` ما كتبدل والو. الـ packages كيجيو من GitHub، و `-p` كتختار مزود آخر.
 
 ## قبل اللول
 
@@ -5310,6 +5314,171 @@ carla pkg -u author@lib        # update
 - **قول الأنظمة** اللي عندهم فيشي ف `lib-binaries`. فين كيكون ناقص، `carla pkg` كتقول بلي الـ package ماشي لداك الماشين.
 
 للويب، `<repository>-web.js` ف `lib-binaries` كيتإنسطالا ك `<repository>.js`، وكيدخل للصفحة ديال اللي كيخدم بالـ package. المكتبة اللي كتتحل غير من بعد هي `lib<repository>-<part>-<target>`.
+
+# Plugins {#plugins}
+
+الـ plugin كيزيد كوموندات ل `carla`. هو مكتبة مكتوبة ب Carla، و `carla` ما كتحلها غير ملي كتعيط لشي كوموند ديالها. محتاج Carla 26.8+patch-5 ولا جدد.
+
+```shell
+carla plugins                           # the ones that are installed
+carla plugins -i author@repository      # installs one; -i ./folder is from this machine
+carla plugins -u name                   # gets it again, from the same place
+carla plugins -r name                   # removes it
+```
+
+الـ plugin كيخدم بسميتك، ويقدر يدير كلشي اللي تقدر ديرو ف الماشين ديالك. `carla` كتسولك قبل ما تإنسطالي شي واحد من repository: قول ييه غير ديال اللي كتيق فيهم.
+
+واحد المثال هو [hot-reload](https://github.com/devlucasfs/carla-hot-reload): كيبين app ديال carla-ui وانت كتكتبها، ف تيليفون، ف الـ browser ولا ف شرجم.
+
+## اللول
+
+`carla plugins -n hello` كتصاوب مشروع خدام من دابا. الـ plugin كامل كاين ف فيشي واحد:
+
+```carla file:src/main.crl | save
+..@import("plugin");
+..@import("stdio");
+
+!!CONFIG {
+    name: "hello",
+    reason: "Says hello",
+    version: "1.0",
+    author: "Ana",
+}
+
+int hello = fn(plugin carla) {
+    for let i : 0..carla.number("times") { printf("hello, %!\n", carla.arg(0)); }
+    0
+}
+
+void setup = fn(plugin carla) {
+    let command := carla.add_command("hello", "Says hello", ::hello);
+    command.add_arg("who", "Who gets it")::otherwise("world");
+    command.add_flag("times", "t", "How many times")::number(1, 10)::otherwise("1");
+}
+
+PLUGIN(setup)
+```
+
+إنسطالي الدوسي، والكوموند كاينة:
+
+```shell
+carla plugins -i ./hello
+carla hello ana --times 2
+```
+
+```text
+hello, ana!
+hello, ana!
+```
+
+`carla hello --help` كتخرج من نفس الكود، والغلطة كتتقال مع الصحيح:
+
+```text
+[Carla FAIL]: there is no flag `--tims`. Is it `--times`?
+```
+
+## شنو هو الـ plugin
+
+`!!CONFIG` كياخد الـ fields بأي ترتيب، وكيصاوب فونكسيون `config()` كترجع [tuple](carla/tuples) فيها كلشي. اللي ما كتبتيهش كيكون nil.
+
+| Field | لاش كيصلح |
+| --- | --- |
+| `name`, `reason`, `version`, `author` | ضروريين. السمية فيها حروف صغار، أرقام، `-` و `_` |
+| `license`, `site`, `contact`, `notes` | كيبانو ف المساعدة |
+| `needs` | أقدم Carla اللي كيخدم فيها |
+
+`carla help` كتبينهم مع الكوموندات. كتقرا الفيشي `plugin.eva`، اللي كيتصاوب ملي كيتإنسطالا الـ plugin، وما كتخدم منو والو.
+
+# لداخل ديال plugin {#plugin-api}
+
+الـ `setup` كيقول شنو كاين، والفونكسيونات كيديروه. اللي تكتب ف الكوموند كيتشاف قبل ما يتعيط ليهم.
+
+## Flags و arguments
+
+`add_flag` ف كوموند كتكون ديالها بوحدها، و ف `carla` كتكون ديال كاع الكوموندات ديال الـ plugin. بوحدها، الـ flag كاينة ولا ما كايناش. مع وحدة من هاد القواعد، اللي كيجيو متابعين، كتولي عندها قيمة:
+
+| القاعدة | لاش كتصلح |
+| --- | --- |
+| `takes("<file>")` | أي نص. المساعدة كتبينو هكا |
+| `number(low, high)` | رقم بيناتهم |
+| `one_of("a", "b")` | واحد من هاد النصوص |
+| `is_file()` | فيشي اللي كاين |
+| `needed()` | الكوموند ما كتخدمش بلاها |
+| `otherwise("x")` | شنو كتكون ملي حد ما كيكتبها |
+
+## Tricks
+
+الـ [trick](carla/build) هو flag لأي كوموند ديال `carla`. الفونكسيون ديالو كيتعيط ليها قبل الكوموند، وتقدر تبدل الـ flags ديالها:
+
+```carla file:src/main.crl | save
+..@import("plugin");
+
+!!CONFIG { name: "for-web", reason: "Any command, for the web", version: "1.0", author: "Ana" }
+
+int for_web = fn(plugin carla) {
+    if !carla.set_flag("target", "wasm64-web") { carla.warn("this command has no target"); }
+    0
+}
+
+void setup = fn(plugin carla) { carla.add_trick("for-web", "In the browser", ::for_web); }
+
+PLUGIN(setup)
+```
+
+```shell
+carla build --for-web
+```
+
+مع شي قاعدة، كياخد قيمة، بحال `--color:red`، و `carla.value()` كترجعها. ملي الفونكسيون كترجع رقم من غير 0، الكوموند ما كتخدمش.
+
+## شنو تقدر دير فونكسيون
+
+| Method | لاش كتصلح |
+| --- | --- |
+| `arg(i)`, `args()` | اللي تكتب بلا `-`، وشحال |
+| `flag(name)`, `number(name)`, `has(name)` | القيمة ديال flag، نفسها كرقم، وواش كاينة |
+| `run(...)`, `output(...)` | كتخدم بروغرام وكتسنا؛ التانية كترجع شنو كتب. `"carla"` هو هاد الكومبيلاتور نيت |
+| `start(...)`, `stop(p)`, `wait(p)`, `is_running(p)` | بروغرام كيكمل ف نفس الوقت |
+| `ask(title, ...)`, `sure(question)` | سؤال، بالأسهم. -1 ملي ما كاين حد يجاوب |
+| `good`, `warn`, `bad`, `note` | سطر ف الـ terminal |
+| `open(address)` | كتحل الـ browser |
+| `mark(folder)` | رقم كيتبدل ملي كيتبدل شي فيشي ديال الدوسي |
+| `setting(section, name)`, `variable(name)` | من `target.eva`، ومن الـ environment. nil ملي ما كايناش |
+| `project_folder()`, `own_folder()`, `machine()`, `version()` | فين هو |
+
+ب `mark`، كوموند كتبني من بعد كل تبديلة هي loop:
+
+```carla file:src/watch.crl | save
+..@import("plugin");
+..@import("clock");
+
+int watch = fn(plugin carla) {
+    let seen := carla.mark("./src");
+    while true {
+        sleep_ms(200);
+        let now := carla.mark("./src");
+        if now != seen { seen = now; _ = carla.run("carla", "build"); }
+    }
+    0
+}
+```
+
+- **النصوص** اللي كيرجعو هاد الـ methods صالحين حتى تسالي الكوموند.
+- **غير الـ thread اللول** يقدر يعيط ليهم. واحد آخر كيبدل قيمة، واللول كيشوفها.
+- **اللي تبدا كيسالي** مع الكوموند.
+
+## نشرو
+
+صيفط المشروع ل repository، واللي بغاه كيكتب `carla plugins -i author@repository`. كيتكومبيلا تما، إلا ما جاش واجد:
+
+```shell
+carla plugins --pack        # fills lib-binaries/<machine>/
+```
+
+خدمها ف كل سيستيم، وحط الدوسي ف الـ repository. بروغرام آخر ديال الـ plugin هو `add_program(name, main, libs)` ف الـ `setup`، واللي كاين ف الدوسي `files` حتى هو كيتإنسطالا.
+
+## References
+- الـ flags ديال كل كوموند|carla/build
 
 # Editors {#editors}
 

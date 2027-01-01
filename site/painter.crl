@@ -142,7 +142,9 @@ extend Painter {
         out.open(CODE_DIM, false);
         while true {
             let c := self.*.now();
-            if c == 0 || is_letter(c) || is_digit(c) || c == SPACE || c == NEW_LINE || c == QUOTE || c == BACKTICK || c == AT : break;
+            if c == 0 : break;
+            -- the first one is always taken: nobody else wanted it, as a ` in a block that is only text
+            if at > from && .(is_letter(c) || is_digit(c) || c == SPACE || c == NEW_LINE || c == QUOTE || c == BACKTICK || c == AT) : break;
             if c == MINUS && at > from : break;                 -- a comment
             self.*.take();
         }

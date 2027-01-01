@@ -5177,8 +5177,10 @@ workspace/
 | --- | --- |
 | `carla init` | Makes the current folder a Carla project |
 | `carla build` | Compiles, with [these flags](carla/build) |
+| `carla run` | Builds and runs: here, in the browser or in a board. It asks for the target in one of each 3 times |
 | `carla upload` | [Sends the program to a board](carla/upload) |
 | `carla pkg` | [Packages](carla/packages): `-i author@lib` installs, `-u author@lib` updates, `-g` uses the global path |
+| `carla plugins` | [Plugins](carla/plugins): more commands for `carla` |
 | `carla regs` | The registers of a chip, from the file of its manufacturer: [peripherals](carla/peripherals) |
 | `carla lsp` | The language server, for the [editors](carla/editors) |
 | `carla version`, `carla help` | Version; every command with its flags |
@@ -5259,6 +5261,8 @@ A trick is a flag for the whole compiler, and not for one command:
 | `--larch:<machine>` | The machine of `-t llvm`: `x86_64-linux`, `riscv64-linux`, a core or a chip |
 | `--libc` | With `-t llvm` on Linux, links the glibc of that machine. By default there is no libc |
 
+A [plugin](carla/plugins) can add others.
+
 ## A library for C
 
 With `static-archive` or `shared-object`, the project gives a library. Only the functions with [export](carla/unfold) have a name that C can find:
@@ -5300,7 +5304,7 @@ The files of the repository:
 | In the project | `./libs` | `./libs` | `@import("./../libs/foo.h.crl")`, from `src` |
 | With `-g` | `~/.carla/shared` | `~/.carla/libs` | `@import("foo.h")` |
 
-Then add `"shared:foo"` to the `libs` of the [artifact](carla/build). Packages come from GitHub, and `-p` chooses another provider.
+In a project, `carla pkg` then puts `"shared:foo"` in the `libs` of the `target.eva`, and the import in the main file; with `--no-setup` it changes nothing. Packages come from GitHub, and `-p` chooses another provider.
 
 ## Before the first one
 
@@ -5310,6 +5314,171 @@ Then add `"shared:foo"` to the `libs` of the [artifact](carla/build). Packages c
 - **Say the systems** that have a file in `lib-binaries`. Where it is missing, `carla pkg` says that the package isn't for that machine.
 
 For the web, `<repository>-web.js` in `lib-binaries` is installed as `<repository>.js`, and goes into the page of who uses the package. A library that is only opened later is `lib<repository>-<part>-<target>`.
+
+# Plugins {#plugins}
+
+A plugin adds commands to `carla`. It is a library written in Carla, that `carla` only opens when one of its commands is called. It needs Carla 26.8+patch-5 or newer.
+
+```shell
+carla plugins                           # the ones that are installed
+carla plugins -i author@repository      # installs one; -i ./folder is from this machine
+carla plugins -u name                   # gets it again, from the same place
+carla plugins -r name                   # removes it
+```
+
+A plugin runs as you, and can do all that you can in your machine. `carla` asks before it installs one from a repository: say yes only to the ones of who you trust.
+
+An example is [hot-reload](https://github.com/devlucasfs/carla-hot-reload): it shows an app of carla-ui while you write it, in a phone, in the browser or in a window.
+
+## The first one
+
+`carla plugins -n hello` makes a project that already works. All of the plugin is in one file:
+
+```carla file:src/main.crl | save
+..@import("plugin");
+..@import("stdio");
+
+!!CONFIG {
+    name: "hello",
+    reason: "Says hello",
+    version: "1.0",
+    author: "Ana",
+}
+
+int hello = fn(plugin carla) {
+    for let i : 0..carla.number("times") { printf("hello, %!\n", carla.arg(0)); }
+    0
+}
+
+void setup = fn(plugin carla) {
+    let command := carla.add_command("hello", "Says hello", ::hello);
+    command.add_arg("who", "Who gets it")::otherwise("world");
+    command.add_flag("times", "t", "How many times")::number(1, 10)::otherwise("1");
+}
+
+PLUGIN(setup)
+```
+
+Install the folder, and the command is there:
+
+```shell
+carla plugins -i ./hello
+carla hello ana --times 2
+```
+
+```text
+hello, ana!
+hello, ana!
+```
+
+`carla hello --help` is made from the same code, and a mistake is told with what is right:
+
+```text
+[Carla FAIL]: there is no flag `--tims`. Is it `--times`?
+```
+
+## What the plugin is
+
+`!!CONFIG` takes its fields in any order, and makes a function `config()` that gives a [tuple](carla/tuples) with all of them. What you didn't write is nil.
+
+| Field | Use |
+| --- | --- |
+| `name`, `reason`, `version`, `author` | Needed. The name has small letters, numbers, `-` and `_` |
+| `license`, `site`, `contact`, `notes` | Shown in the help |
+| `needs` | The oldest Carla where it works |
+
+`carla help` shows them with the commands. It reads the file `plugin.eva`, that is made when the plugin is installed, and runs nothing of it.
+
+# Inside of a plugin {#plugin-api}
+
+The `setup` says what there is, and the functions do it. What is written in the command is checked before they are called.
+
+## Flags and arguments
+
+`add_flag` in a command is only of that one, and in `carla` it is of all the commands of the plugin. Alone, a flag is there or it isn't. With one of these rules, that go in a row, it has a value:
+
+| Rule | Use |
+| --- | --- |
+| `takes("<file>")` | Any text. The help shows it like this |
+| `number(low, high)` | A number between the two |
+| `one_of("a", "b")` | One of these texts |
+| `is_file()` | A file that exists |
+| `needed()` | The command doesn't run without it |
+| `otherwise("x")` | What it is when nobody writes it |
+
+## Tricks
+
+A [trick](carla/build) is a flag for any command of `carla`. Its function is called before the command, and can change the flags of it:
+
+```carla file:src/main.crl | save
+..@import("plugin");
+
+!!CONFIG { name: "for-web", reason: "Any command, for the web", version: "1.0", author: "Ana" }
+
+int for_web = fn(plugin carla) {
+    if !carla.set_flag("target", "wasm64-web") { carla.warn("this command has no target"); }
+    0
+}
+
+void setup = fn(plugin carla) { carla.add_trick("for-web", "In the browser", ::for_web); }
+
+PLUGIN(setup)
+```
+
+```shell
+carla build --for-web
+```
+
+With a rule, it takes a value, as `--color:red`, and `carla.value()` gives it. When the function gives another number than 0, the command doesn't run.
+
+## What a function can do
+
+| Method | Use |
+| --- | --- |
+| `arg(i)`, `args()` | What was written without a `-`, and how many |
+| `flag(name)`, `number(name)`, `has(name)` | The value of a flag, the same as a number, and if it is there |
+| `run(...)`, `output(...)` | Runs a program and waits; the second one gives what it wrote. `"carla"` is this same compiler |
+| `start(...)`, `stop(p)`, `wait(p)`, `is_running(p)` | A program that goes on at the same time |
+| `ask(title, ...)`, `sure(question)` | A question, with the arrows. -1 when there is nobody to answer |
+| `good`, `warn`, `bad`, `note` | A line in the terminal |
+| `open(address)` | Opens the browser |
+| `mark(folder)` | A number that changes when a file of the folder does |
+| `setting(section, name)`, `variable(name)` | Of `target.eva`, and of the environment. nil when it isn't there |
+| `project_folder()`, `own_folder()`, `machine()`, `version()` | Where it is |
+
+With `mark`, a command that builds after each change is a loop:
+
+```carla file:src/watch.crl | save
+..@import("plugin");
+..@import("clock");
+
+int watch = fn(plugin carla) {
+    let seen := carla.mark("./src");
+    while true {
+        sleep_ms(200);
+        let now := carla.mark("./src");
+        if now != seen { seen = now; _ = carla.run("carla", "build"); }
+    }
+    0
+}
+```
+
+- **The texts** that these methods give are valid until the command ends.
+- **Only the first thread** can call them. Another one changes a value, and the first one looks at it.
+- **What was started ends** with the command.
+
+## Publish it
+
+Push the project to a repository, and who wants it types `carla plugins -i author@repository`. It is compiled there, unless it comes ready:
+
+```shell
+carla plugins --pack        # fills lib-binaries/<machine>/
+```
+
+Run it in each system, and put the folder in the repository. Another program of the plugin is an `add_program(name, main, libs)` in the `setup`, and what is in the folder `files` is installed too.
+
+## References
+- The flags of each command|carla/build
 
 # Editors {#editors}
 

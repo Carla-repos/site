@@ -5177,8 +5177,10 @@ workspace/
 | --- | --- |
 | `carla init` | הופך את התיקייה הנוכחית לפרויקט Carla |
 | `carla build` | מהדר, עם [הדגלים האלה](carla/build) |
+| `carla run` | בונה ומריץ: כאן, בדפדפן או בלוח. שואל על היעד פעם אחת בכל 3 |
 | `carla upload` | [שולח את התוכנית ללוח](carla/upload) |
 | `carla pkg` | [חבילות](carla/packages): ‏`-i author@lib` מתקין, `-u author@lib` מעדכן, `-g` משתמש בנתיב הגלובלי |
+| `carla plugins` | [תוספים](carla/plugins): עוד פקודות ל-`carla` |
 | `carla regs` | האוגרים של שבב, מהקובץ של היצרן שלו: [רכיבים היקפיים](carla/peripherals) |
 | `carla lsp` | שרת השפה, עבור [העורכים](carla/editors) |
 | `carla version`, `carla help` | גרסה; כל פקודה עם הדגלים שלה |
@@ -5259,6 +5261,8 @@ trick הוא דגל לכל המהדר, ולא לפקודה אחת:
 | `--larch:<machine>` | המכונה של `-t llvm`: ‏`x86_64-linux`, `riscv64-linux`, ליבה או שבב |
 | `--libc` | עם `-t llvm` ב-Linux, מקשר את ה-glibc של המכונה הזאת. כברירת מחדל אין libc |
 
+[תוסף](carla/plugins) יכול להוסיף אחרים.
+
 ## ספרייה ל-C
 
 עם `static-archive` או `shared-object`, הפרויקט נותן ספרייה. רק לפונקציות עם [export](carla/unfold) יש שם ש-C יכול למצוא:
@@ -5300,7 +5304,7 @@ carla pkg -u author@lib        # update
 | בפרויקט | `./libs` | `./libs` | `@import("./../libs/foo.h.crl")`, מתוך `src` |
 | עם `-g` | `~/.carla/shared` | `~/.carla/libs` | `@import("foo.h")` |
 
-אחר כך הוסיפו `"shared:foo"` ל-`libs` של [תוצר הבנייה](carla/build). חבילות מגיעות מ-GitHub, ו-`-p` בוחר ספק אחר.
+בפרויקט, `carla pkg` מוסיף אחר כך את `"shared:foo"` ל-`libs` של `target.eva`, ואת הייבוא לקובץ הראשי; עם `--no-setup` הוא לא משנה דבר. חבילות מגיעות מ-GitHub, ו-`-p` בוחר ספק אחר.
 
 ## לפני הראשונה
 
@@ -5310,6 +5314,171 @@ carla pkg -u author@lib        # update
 - **אמרו לאילו מערכות** יש קובץ ב-`lib-binaries`. היכן שהוא חסר, `carla pkg` אומר שהחבילה אינה מיועדת למכונה הזאת.
 
 עבור האינטרנט, `<repository>-web.js` ב-`lib-binaries` מותקן כ-`<repository>.js`, ונכנס לדף של מי שמשתמש בחבילה. ספרייה שנפתחת רק מאוחר יותר היא `lib<repository>-<part>-<target>`.
+
+# תוספים {#plugins}
+
+תוסף מוסיף פקודות ל-`carla`. זו ספרייה שכתובה ב-Carla, ו-`carla` פותח אותה רק כשקוראים לאחת הפקודות שלה. הוא צריך Carla 26.8+patch-5 או חדשה יותר.
+
+```shell
+carla plugins                           # the ones that are installed
+carla plugins -i author@repository      # installs one; -i ./folder is from this machine
+carla plugins -u name                   # gets it again, from the same place
+carla plugins -r name                   # removes it
+```
+
+תוסף רץ בשמכם, ויכול לעשות כל מה שאתם יכולים במכונה שלכם. `carla` שואל לפני שהוא מתקין אחד ממאגר: הסכימו רק למי שאתם סומכים עליו.
+
+דוגמה היא [hot-reload](https://github.com/devlucasfs/carla-hot-reload): הוא מציג אפליקציה של carla-ui בזמן שכותבים אותה, בטלפון, בדפדפן או בחלון.
+
+## התוסף הראשון
+
+`carla plugins -n hello` יוצר פרויקט שכבר עובד. כל התוסף נמצא בקובץ אחד:
+
+```carla file:src/main.crl | save
+..@import("plugin");
+..@import("stdio");
+
+!!CONFIG {
+    name: "hello",
+    reason: "Says hello",
+    version: "1.0",
+    author: "Ana",
+}
+
+int hello = fn(plugin carla) {
+    for let i : 0..carla.number("times") { printf("hello, %!\n", carla.arg(0)); }
+    0
+}
+
+void setup = fn(plugin carla) {
+    let command := carla.add_command("hello", "Says hello", ::hello);
+    command.add_arg("who", "Who gets it")::otherwise("world");
+    command.add_flag("times", "t", "How many times")::number(1, 10)::otherwise("1");
+}
+
+PLUGIN(setup)
+```
+
+התקינו את התיקייה, והפקודה שם:
+
+```shell
+carla plugins -i ./hello
+carla hello ana --times 2
+```
+
+```text
+hello, ana!
+hello, ana!
+```
+
+`carla hello --help` נוצר מאותו קוד, ועל טעות מקבלים גם את הצורה הנכונה:
+
+```text
+[Carla FAIL]: there is no flag `--tims`. Is it `--times`?
+```
+
+## מהו התוסף
+
+`!!CONFIG` מקבל את השדות בכל סדר, ויוצר פונקציה `config()` שמחזירה [טאפל](carla/tuples) עם כולם. מה שלא נכתב הוא nil.
+
+| שדה | שימוש |
+| --- | --- |
+| `name`, `reason`, `version`, `author` | חובה. בשם יש אותיות קטנות, מספרים, `-` ו-`_` |
+| `license`, `site`, `contact`, `notes` | מוצגים בעזרה |
+| `needs` | הגרסה הישנה ביותר של Carla שבה הוא עובד |
+
+`carla help` מציג אותם עם הפקודות. הוא קורא את הקובץ `plugin.eva`, שנוצר כשמתקינים את התוסף, ולא מריץ ממנו דבר.
+
+# בתוך תוסף {#plugin-api}
+
+ה-`setup` אומר מה יש, והפונקציות עושות את זה. מה שנכתב בפקודה נבדק לפני שקוראים להן.
+
+## דגלים וארגומנטים
+
+`add_flag` על פקודה שייך רק לה, ועל `carla` הוא שייך לכל הפקודות של התוסף. לבדו, דגל נמצא או לא נמצא. עם אחד הכללים האלה, שבאים בזה אחר זה, יש לו ערך:
+
+| כלל | שימוש |
+| --- | --- |
+| `takes("<file>")` | כל טקסט. כך הוא מוצג בעזרה |
+| `number(low, high)` | מספר בין השניים |
+| `one_of("a", "b")` | אחד מהטקסטים האלה |
+| `is_file()` | קובץ שקיים |
+| `needed()` | הפקודה לא רצה בלעדיו |
+| `otherwise("x")` | מה שהוא כשאף אחד לא כותב אותו |
+
+## Tricks
+
+[trick](carla/build) הוא דגל לכל פקודה של `carla`. הפונקציה שלו נקראת לפני הפקודה, ויכולה לשנות את הדגלים שלה:
+
+```carla file:src/main.crl | save
+..@import("plugin");
+
+!!CONFIG { name: "for-web", reason: "Any command, for the web", version: "1.0", author: "Ana" }
+
+int for_web = fn(plugin carla) {
+    if !carla.set_flag("target", "wasm64-web") { carla.warn("this command has no target"); }
+    0
+}
+
+void setup = fn(plugin carla) { carla.add_trick("for-web", "In the browser", ::for_web); }
+
+PLUGIN(setup)
+```
+
+```shell
+carla build --for-web
+```
+
+עם כלל, הוא מקבל ערך, כמו `--color:red`, ו-`carla.value()` מחזיר אותו. כשהפונקציה מחזירה מספר שאינו 0, הפקודה לא רצה.
+
+## מה פונקציה יכולה לעשות
+
+| מתודה | שימוש |
+| --- | --- |
+| `arg(i)`, `args()` | מה שנכתב בלי `-`, וכמה |
+| `flag(name)`, `number(name)`, `has(name)` | הערך של דגל, אותו ערך כמספר, והאם הוא נמצא |
+| `run(...)`, `output(...)` | מריץ תוכנית ומחכה; השני מחזיר את מה שהיא כתבה. `"carla"` הוא אותו מהדר עצמו |
+| `start(...)`, `stop(p)`, `wait(p)`, `is_running(p)` | תוכנית שממשיכה במקביל |
+| `ask(title, ...)`, `sure(question)` | שאלה, עם החצים. -1 כשאין מי שיענה |
+| `good`, `warn`, `bad`, `note` | שורה במסוף |
+| `open(address)` | פותח את הדפדפן |
+| `mark(folder)` | מספר שמשתנה כשקובץ בתיקייה משתנה |
+| `setting(section, name)`, `variable(name)` | מ-`target.eva`, ומהסביבה. nil כשהוא לא קיים |
+| `project_folder()`, `own_folder()`, `machine()`, `version()` | איפה הוא נמצא |
+
+עם `mark`, פקודה שבונה אחרי כל שינוי היא לולאה:
+
+```carla file:src/watch.crl | save
+..@import("plugin");
+..@import("clock");
+
+int watch = fn(plugin carla) {
+    let seen := carla.mark("./src");
+    while true {
+        sleep_ms(200);
+        let now := carla.mark("./src");
+        if now != seen { seen = now; _ = carla.run("carla", "build"); }
+    }
+    0
+}
+```
+
+- **הטקסטים** שהמתודות האלה מחזירות תקפים עד סוף הפקודה.
+- **רק ה-thread הראשון** יכול לקרוא להן. אחר משנה ערך, והראשון מסתכל עליו.
+- **מה שהופעל מסתיים** עם הפקודה.
+
+## פרסום
+
+דחפו את הפרויקט למאגר, ומי שרוצה אותו מקליד `carla plugins -i author@repository`. הוא מהודר שם, אלא אם הוא מגיע מוכן:
+
+```shell
+carla plugins --pack        # fills lib-binaries/<machine>/
+```
+
+הריצו את זה בכל מערכת, ושימו את התיקייה במאגר. תוכנית נוספת של התוסף היא `add_program(name, main, libs)` ב-`setup`, ומה שבתיקייה `files` מותקן גם הוא.
+
+## References
+- הדגלים של כל פקודה|carla/build
 
 # עורכים {#editors}
 
